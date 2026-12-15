@@ -4,6 +4,7 @@ require 'db_config.php';
 require 'vendor/autoload.php';
 require 'auth.php';
 require 'report_templates.php';
+require 'send_mail.php';
 
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -73,36 +74,15 @@ $dompdf->render();
 $pdfOutput = $dompdf->output();
 $filename = $filePrefix . '_' . preg_replace('/[^A-Za-z0-9]/', '_', $user['full_name']) . '.pdf';
 
-// 4. Construct Multipart Email with Attachment
-$to = $user['email'];
+// 4. Send the email with the PDF attached
+$name = str_replace(["\r", "\n"], ' ', $user['full_name']);
 $subject = "Your Mind Lab " . $reportName . " Report";
-$senderEmail = "noreply@anubandhlife.org"; // Ensure this matches your Hostinger domain
-$boundary = md5(time());
+$body  = "Hello " . $name . ",\n\n";
+$body .= "Thank you for completing the Mind Lab assessment. Please find your " . $reportName . " report attached to this email.\n\n";
+$body .= "Best regards,\nAnubandh Life\n";
 
-$headers = "From: Anubandh Life <$senderEmail>\r\n";
-$headers .= "MIME-Version: 1.0\r\n";
-$headers .= "Content-Type: multipart/mixed; boundary=\"$boundary\"\r\n";
-
-// Email Body
-$message = "--$boundary\r\n";
-$message .= "Content-Type: text/plain; charset=\"UTF-8\"\r\n";
-$message .= "Content-Transfer-Encoding: 8bit\r\n\r\n";
-$message .= "Hello " . str_replace(["\r", "\n"], ' ', $user['full_name']) . ",\n\n";
-$message .= "Thank you for completing the Mind Lab assessment. Please find your " . $reportName . " report attached to this email.\n\n";
-$message .= "Best regards,\nAnubandh Life\r\n";
-
-// Attachment
-$message .= "--$boundary\r\n";
-$message .= "Content-Type: application/pdf; name=\"$filename\"\r\n";
-$message .= "Content-Disposition: attachment; filename=\"$filename\"\r\n";
-$message .= "Content-Transfer-Encoding: base64\r\n\r\n";
-$message .= chunk_split(base64_encode($pdfOutput)) . "\r\n";
-$message .= "--$boundary--";
-
-// 5. Send Email
-if (mail($to, $subject, $message, $headers)) {
+if (mindlab_send_mail($user['email'], $name, $subject, $body, $pdfOutput, $filename)) {
     echo json_encode(['success' => true]);
 } else {
     echo json_encode(['success' => false, 'message' => 'Server failed to send the email.']);
 }
-
